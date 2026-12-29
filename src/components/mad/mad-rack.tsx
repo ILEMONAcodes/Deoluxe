@@ -3,14 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, LazyMotion, domMax, m as motion, useReducedMotion } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * Mad rack prototype (feat/mad-rack-tryon).
  * Concept garments only — clothes on hangers, no bodies, no invented
  * price/stock. Images live in public/images/concepts/ (uploaded via
  * GitHub web; binaries cannot travel through the connector).
+ * Hand-rolled springs/FLIP: Motion cost ~59KB gzip and broke the
+ * 150KB home JS budget (see docs/DECISIONS.md D-043).
  */
 
 type Concept = {
@@ -19,61 +20,24 @@ type Concept = {
   note: string;
   src: string;
   alt: string;
-  stage: string; // try-on background
+  stage: string;
   dark?: boolean;
 };
 
-const CONCEPTS: Concept[] = [
-  {
-    id: "varsity",
-    name: "Varsity Jacket — Maroon",
-    note: "Wool body, gold snaps, chest monogram",
-    src: "/images/concepts/deoluxe-concept-maroon-varsity-jacket-hanger.webp",
-    alt: "Maroon Deoluxe varsity jacket with embroidered chest logo hanging on a gold hanger",
-    stage: "#f4e3e2",
-  },
-  {
-    id: "vest-cap",
-    name: "Vest & Cap — Black / Maroon",
-    note: "Sleeveless vest with matching snapback",
-    src: "/images/concepts/deoluxe-concept-black-vest-maroon-cap-hanger.webp",
-    alt: "Black Deoluxe sleeveless vest on a hanger beside a maroon Deoluxe cap",
-    stage: "#f2ede8",
-  },
-  {
-    id: "hoodie",
-    name: "Zip Hoodie — Cream",
-    note: "Heavyweight fleece, gold zip, tonal chest logo",
-    src: "/images/concepts/deoluxe-concept-cream-zip-hoodie-hanger.webp",
-    alt: "Cream Deoluxe zip-up hoodie with maroon chest logo hanging on a rail",
-    stage: "#faf7f4",
-  },
-  {
-    id: "blazer",
-    name: "Blazer — Maroon",
-    note: "Tailored overshirt cut, gold buttons",
-    src: "/images/concepts/deoluxe-concept-maroon-blazer-hanger.webp",
-    alt: "Deep maroon Deoluxe tailored blazer with gold buttons hanging on a gold hanger",
-    stage: "#650a09",
-    dark: true,
-  },
-  {
-    id: "knit-vest",
-    name: "Hooded Knit Vest — Forest",
-    note: "Sleeveless knit, drawstring hood, gold zip",
-    src: "/images/concepts/deoluxe-concept-forest-hooded-knit-vest-hanger.webp",
-    alt: "Forest-green Deoluxe sleeveless hooded knit vest hanging on a wooden hanger",
-    stage: "#e3ece5",
-  },
-  {
-    id: "track-set",
-    name: "Track Set — Black / Cream",
-    note: "Colour-block jacket and matching pants",
-    src: "/images/concepts/deoluxe-concept-black-cream-track-set-hangers.webp",
-    alt: "Black and cream Deoluxe track jacket and matching pants hanging side by side",
-    stage: "#ece7e1",
-  },
+// [id, name, note, image file, try-on stage colour, dark stage?]
+const RAW: [string, string, string, string, string, boolean?][] = [
+  ["varsity", "Varsity Jacket — Maroon", "Wool body, gold snaps, chest monogram", "maroon-varsity-jacket-hanger", "#f4e3e2"],
+  ["vest-cap", "Vest & Cap — Black / Maroon", "Sleeveless vest with matching snapback", "black-vest-maroon-cap-hanger", "#f2ede8"],
+  ["hoodie", "Zip Hoodie — Cream", "Heavyweight fleece, gold zip, tonal chest logo", "cream-zip-hoodie-hanger", "#faf7f4"],
+  ["blazer", "Blazer — Maroon", "Tailored overshirt cut, gold buttons", "maroon-blazer-hanger", "#650a09", true],
+  ["knit-vest", "Hooded Knit Vest — Forest", "Sleeveless knit, drawstring hood, gold zip", "forest-hooded-knit-vest-hanger", "#e3ece5"],
+  ["track-set", "Track Set — Black / Cream", "Colour-block jacket and matching pants", "black-cream-track-set-hangers", "#ece7e1"],
 ];
+const CONCEPTS: Concept[] = RAW.map(([id, name, note, file, stage, dark]) => ({
+  id, name, note, stage, dark,
+  src: `/images/concepts/deoluxe-concept-${file}.webp`,
+  alt: `${name} — Deoluxe concept garment on a hanger`,
+}));
 
 const LOOKS = [CONCEPTS[0], CONCEPTS[2], CONCEPTS[3], CONCEPTS[5]];
 
@@ -87,8 +51,17 @@ const PILE = [
   { left: "46%", top: "64%", rotate: -3, z: 6 },
 ];
 
-const SPRING = { type: "spring", stiffness: 260, damping: 26, mass: 0.9 } as const;
-const SOFT = { type: "spring", stiffness: 170, damping: 22, mass: 1 } as const;
+function useReducedMotion() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
 
 function ConceptTag() {
   return <span className="mad-tag">Concept</span>;
@@ -101,7 +74,6 @@ function ConceptTag() {
 function HeroRack() {
   const [active, setActive] = useState(0);
   const [pulls, setPulls] = useState(0);
-  const reduce = useReducedMotion();
   const router = useRouter();
   const current = CONCEPTS[active];
 
@@ -126,39 +98,23 @@ function HeroRack() {
           {CONCEPTS.map((piece, i) => {
             const isActive = i === active;
             const distance = Math.abs(i - active);
-            // Pendulum: pulled garment swings most, neighbours answer weaker + later.
-            const swing = reduce || pulls === 0
-              ? 0
-              : isActive
-                ? [0, 2.4, -1.5, 0.7, 0]
-                : distance === 1
-                  ? [0, 1.1, -0.7, 0.3, 0]
-                  : distance === 2
-                    ? [0, 0.5, -0.3, 0]
-                    : 0;
             return (
-              <motion.button
+              <button
                 key={piece.id}
                 type="button"
                 role="option"
                 aria-selected={isActive}
                 aria-label={`${piece.name}, concept${isActive ? ", pulled forward. Activate again to shop" : ""}`}
                 className={`mad-slot${isActive ? " is-active" : ""}`}
-                animate={{ flexGrow: isActive ? 5.2 : 1 }}
-                transition={reduce ? { duration: 0 } : SPRING}
+                style={{ flexGrow: isActive ? 5.2 : 1 }}
                 onMouseEnter={() => pull(i)}
                 onFocus={() => pull(i)}
                 onClick={() => (isActive ? router.push("/shop") : pull(i))}
               >
-                <motion.span
+                <span
                   key={`${piece.id}-${pulls}`}
-                  className="mad-hanger"
-                  animate={{ rotate: swing }}
-                  transition={
-                    reduce
-                      ? { duration: 0 }
-                      : { duration: 1.15, delay: distance * 0.09, ease: [0.22, 1, 0.36, 1] }
-                  }
+                  className={`mad-hanger${pulls > 0 && distance <= 2 ? ` mad-swing-${distance}` : ""}`}
+                  style={{ animationDelay: `${distance * 90}ms` }}
                 >
                   <span className="mad-hook" aria-hidden="true" />
                   <span className="mad-slot-img">
@@ -171,32 +127,23 @@ function HeroRack() {
                       priority={i === 0}
                     />
                   </span>
-                </motion.span>
-              </motion.button>
+                </span>
+              </button>
             );
           })}
         </div>
       </div>
 
       <div className="mad-caption" aria-live="polite">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={current.id}
-            initial={reduce ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? undefined : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
-            className="mad-caption-inner"
-          >
-            <div>
-              <h3>{current.name} <ConceptTag /></h3>
-              <p>{current.note}. No price yet — tell us if it should exist.</p>
-            </div>
-            <Link prefetch={false} href="/shop" className="mad-view">
-              View in shop →
-            </Link>
-          </motion.div>
-        </AnimatePresence>
+        <div key={current.id} className="mad-caption-inner mad-fade-slide">
+          <div>
+            <h3>{current.name} <ConceptTag /></h3>
+            <p>{current.note}. No price yet — tell us if it should exist.</p>
+          </div>
+          <Link prefetch={false} href="/shop" className="mad-view">
+            View in shop →
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -207,7 +154,7 @@ function HeroRack() {
 /* ------------------------------------------------------------------ */
 
 function TryOn() {
-  const outerRef = useRef<HTMLDivElement>(null);
+  const outerRef = useRef<HTMLElement>(null);
   const [index, setIndex] = useState(0);
   const reduce = useReducedMotion();
   const look = LOOKS[index];
@@ -246,62 +193,44 @@ function TryOn() {
 
   return (
     <section aria-labelledby="mad-tryon-title" className="mad-tryon-outer" ref={outerRef}>
-      <motion.div
+      <div
         className={`mad-stage${look.dark ? " is-dark" : ""}`}
-        animate={{ backgroundColor: look.stage }}
-        transition={{ duration: reduce ? 0 : 0.7 }}
+        style={{ backgroundColor: look.stage }}
       >
         <div className="mad-stage-copy">
           <p className="eyebrow">Try-on · {LOOKS.length} looks</p>
           <h2 id="mad-tryon-title">Scroll to dress the rail.</h2>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={look.id}
-              initial={reduce ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? undefined : { opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-            >
-              <h3>{look.name} <ConceptTag /></h3>
-              <p>{look.note}.</p>
-            </motion.div>
-          </AnimatePresence>
+          <div key={look.id} className="mad-fade-slide">
+            <h3>{look.name} <ConceptTag /></h3>
+            <p>{look.note}.</p>
+          </div>
           <div className="mad-stage-controls">
             <button type="button" onClick={() => goTo(Math.max(0, index - 1))} disabled={index === 0} aria-label="Previous look">←</button>
             <span aria-live="polite">{String(index + 1).padStart(2, "0")} / {String(LOOKS.length).padStart(2, "0")}</span>
             <button type="button" onClick={() => goTo(Math.min(LOOKS.length - 1, index + 1))} disabled={index === LOOKS.length - 1} aria-label="Next look">→</button>
           </div>
           <div className="mad-progress" aria-hidden="true">
-            <motion.span animate={{ scaleX: (index + 1) / LOOKS.length }} transition={reduce ? { duration: 0 } : SOFT} />
+            <span style={{ transform: `scaleX(${(index + 1) / LOOKS.length})` }} />
           </div>
         </div>
 
         <div className="mad-stage-garment">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={look.id}
-              className="mad-look-img"
-              initial={reduce ? false : { x: 140, opacity: 0, rotate: 2.5 }}
-              animate={{ x: 0, opacity: 1, rotate: 0 }}
-              exit={reduce ? undefined : { x: -90, opacity: 0, rotate: -2 }}
-              transition={reduce ? { duration: 0 } : SOFT}
-            >
-              <Image src={look.src} alt={look.alt} fill sizes="(min-width: 1024px) 460px, 78vw" className="object-cover" />
-            </motion.div>
-          </AnimatePresence>
+          <div key={look.id} className="mad-look-img mad-look-in">
+            <Image src={look.src} alt={look.alt} fill sizes="(min-width: 1024px) 460px, 78vw" className="object-cover" />
+          </div>
           {next ? (
             <div className="mad-ghost" aria-hidden="true">
               <Image src={next.src} alt="" fill sizes="240px" className="object-cover" />
             </div>
           ) : null}
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* 3. Elo modes — Rail / Grid / Pile, same garments morph              */
+/* 3. Elo modes — Rail / Grid / Pile, same garments FLIP between them  */
 /* ------------------------------------------------------------------ */
 
 type Mode = "rail" | "grid" | "pile";
@@ -315,6 +244,39 @@ function Modes() {
   const [mode, setMode] = useState<Mode>("pile");
   const [selected, setSelected] = useState<Concept | null>(null);
   const reduce = useReducedMotion();
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const firstRects = useRef<DOMRect[] | null>(null);
+
+  const switchMode = (nextMode: Mode) => {
+    if (nextMode === mode) return;
+    if (!reduce) {
+      // FLIP "First": where every card is now.
+      firstRects.current = cardRefs.current.map((el) => el?.getBoundingClientRect() ?? new DOMRect());
+    }
+    setMode(nextMode);
+  };
+
+  useLayoutEffect(() => {
+    const first = firstRects.current;
+    firstRects.current = null;
+    if (!first || reduce) return;
+    cardRefs.current.forEach((el, i) => {
+      if (!el || !first[i]) return;
+      const last = el.getBoundingClientRect();
+      const dx = first[i].left - last.left;
+      const dy = first[i].top - last.top;
+      const sx = last.width ? first[i].width / last.width : 1;
+      const sy = last.height ? first[i].height / last.height : 1;
+      const rotate = mode === "pile" ? PILE[i].rotate : 0;
+      // Invert, then play to identity with a spring-like overshoot curve.
+      el.style.transition = "none";
+      el.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+      requestAnimationFrame(() => {
+        el.style.transition = `transform 750ms cubic-bezier(.22, 1.36, .36, 1) ${i * 35}ms`;
+        el.style.transform = `rotate(${rotate}deg)`;
+      });
+    });
+  }, [mode, reduce]);
 
   return (
     <section className="mad-modes" aria-labelledby="mad-modes-title">
@@ -331,7 +293,7 @@ function Modes() {
               role="tab"
               aria-selected={mode === m.id}
               className={mode === m.id ? "is-on" : ""}
-              onClick={() => setMode(m.id)}
+              onClick={() => switchMode(m.id)}
             >
               {m.label}
             </button>
@@ -339,80 +301,67 @@ function Modes() {
         </div>
       </div>
 
-      <LayoutGroup>
-        <div className={`mad-collection mad-collection--${mode}`}>
-          {CONCEPTS.map((piece, i) => (
-            <motion.button
-              key={piece.id}
-              type="button"
-              layout={!reduce}
-              layoutId={reduce ? undefined : `mad-card-${piece.id}`}
-              className="mad-card"
-              style={mode === "pile" ? { left: PILE[i].left, top: PILE[i].top, zIndex: PILE[i].z } : undefined}
-              animate={{ rotate: mode === "pile" && !reduce ? PILE[i].rotate : 0 }}
-              transition={reduce ? { duration: 0 } : { ...SOFT, delay: i * 0.035 }}
-              onClick={() => setSelected(piece)}
-              aria-label={`${piece.name}, concept. Open detail`}
-            >
-              <span className="mad-card-img">
-                <Image src={piece.src} alt="" fill sizes="(min-width: 1024px) 360px, 46vw" className="object-cover" />
+      <div className={`mad-collection mad-collection--${mode}`}>
+        {CONCEPTS.map((piece, i) => (
+          <button
+            key={piece.id}
+            ref={(el) => { cardRefs.current[i] = el; }}
+            type="button"
+            className="mad-card"
+            style={
+              mode === "pile"
+                ? { left: PILE[i].left, top: PILE[i].top, zIndex: PILE[i].z, transform: `rotate(${reduce ? 0 : PILE[i].rotate}deg)` }
+                : undefined
+            }
+            onClick={() => setSelected(piece)}
+            aria-label={`${piece.name}, concept. Open detail`}
+          >
+            <span className="mad-card-img">
+              <Image src={piece.src} alt="" fill sizes="(min-width: 1024px) 360px, 46vw" className="object-cover" />
+            </span>
+            {mode !== "rail" ? (
+              <span className="mad-card-copy">
+                <strong>{piece.name}</strong>
+                <ConceptTag />
               </span>
-              {mode !== "rail" ? (
-                <span className="mad-card-copy">
-                  <strong>{piece.name}</strong>
-                  <ConceptTag />
-                </span>
-              ) : null}
-            </motion.button>
-          ))}
-        </div>
+            ) : null}
+          </button>
+        ))}
+      </div>
 
-        <AnimatePresence>
-          {selected ? (
-            <motion.div
-              className="mad-detail-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelected(null)}
-            >
-              <motion.div
-                layoutId={reduce ? undefined : `mad-card-${selected.id}`}
-                className="mad-detail"
-                role="dialog"
-                aria-modal="true"
-                aria-label={`${selected.name}, concept detail`}
-                onClick={(e) => e.stopPropagation()}
-                transition={reduce ? { duration: 0 } : SOFT}
-              >
-                <div className="mad-detail-img">
-                  <Image src={selected.src} alt={selected.alt} fill sizes="(min-width: 768px) 520px, 92vw" className="object-cover" />
-                </div>
-                <div className="mad-detail-copy">
-                  <h3>{selected.name} <ConceptTag /></h3>
-                  <p>{selected.note}. Concept only — no price or stock until Deoluxe confirms it.</p>
-                  <div className="mad-detail-actions">
-                    <Link prefetch={false} href="/shop" className="mad-view">View in shop →</Link>
-                    <button type="button" className="mad-close" onClick={() => setSelected(null)}>Close</button>
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </LayoutGroup>
+      {selected ? (
+        <div className="mad-detail-backdrop mad-fade-in" onClick={() => setSelected(null)}>
+          <div
+            className="mad-detail mad-detail-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${selected.name}, concept detail`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mad-detail-img">
+              <Image src={selected.src} alt={selected.alt} fill sizes="(min-width: 768px) 520px, 92vw" className="object-cover" />
+            </div>
+            <div className="mad-detail-copy">
+              <h3>{selected.name} <ConceptTag /></h3>
+              <p>{selected.note}. Concept only — no price or stock until Deoluxe confirms it.</p>
+              <div className="mad-detail-actions">
+                <Link prefetch={false} href="/shop" className="mad-view">View in shop →</Link>
+                <button type="button" className="mad-close" onClick={() => setSelected(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 export default function MadRack() {
   return (
-    <LazyMotion features={domMax} strict>
     <div className="mad">
       <HeroRack />
       <TryOn />
       <Modes />
     </div>
-    </LazyMotion>
   );
 }
