@@ -11,7 +11,7 @@ const MadRack = dynamic(() => import("./mad-rack"), {
   loading: () => (
     <section className="mad-rack mad-loading" aria-label="Concept rack loading">
       <p className="eyebrow">The rack · concepts</p>
-      <h2>Pull one off the rail.</h2>
+      <h2>Slide one along the rod.</h2>
     </section>
   ),
 });
