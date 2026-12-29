@@ -134,3 +134,19 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--brand-maroon-6
   .detail-price { font-size: 26px; }
   .related-products { margin-top: var(--space-56); }
 }
+
+/* --- Finer premium minimal refinement (shop/product) --- */
+.page-heading h1 { line-height: 1.15; }
+.text-input { border-color: #ddd4c9; background: rgb(255 253 250 / 70%); }
+.gallery { background: #f4f0ea; border-radius: var(--radius-image); }
+.gallery-main { background: #f4f0ea; border-radius: var(--radius-image); }
+.gallery-main img { border-radius: var(--radius-image); }
+.gallery-thumbnails button { border-radius: var(--radius-image); background: #f4f0ea; }
+.detail-price { color: var(--ink-900); font-weight: 500; }
+.product-information details { border-bottom-color: #e7e0d7; }
+.product-purchase-bar { background: rgb(255 253 250 / 94%); backdrop-filter: blur(14px); border-top: 1px solid #e7e0d7; }
+.product-purchase-bar > span { color: var(--ink-900); font-weight: 500; }
+.filter-sidebar { background: transparent; border-right: 1px solid #e7e0d7; }
+.filter-sidebar h2 { font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+.store-modal { border-radius: var(--radius-card); background: #fffdfa; }
+.sold-out-notice { background: transparent; border: 1px solid var(--brand-maroon-100); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
