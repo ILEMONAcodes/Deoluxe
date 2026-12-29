@@ -19,68 +19,116 @@ html, body { overflow-x: clip; }
 }
 .mad-view:hover { color: var(--brand-maroon-600); border-color: var(--brand-maroon-600); }
 
-/* --- Hero rack v4: rod + hooks aligned by asset contract ---
-   Cutouts are 1200x1600, hook top-centre (600,64); rod line sits at
-   6.9% of garment height so it passes through every hook curve. */
+/* --- Hero rack v5: rod / hanger / garment as separate layers ---
+   Geometry constants (tune here once garment assets land):
+   - Rod: 92% of scene width (4%..96%), centre at 17% of scene height.
+   - Slots: centres 8%..92% desktop => pitch 8.4cqw; side body is
+     ~31% of the 19.8cqw unit canvas = ~6.1cqw => gap ~0.37x side
+     width with 11 tops (measured across all 22 garment assets:
+     side body 26-37% of canvas width, front body 69-92%, avg ~85%).
+   - Front body ~85% of canvas => ~2.7x side width, overlaps neighbours.
+   - Pivot: hook/rod contact. Hanger SVG viewBox 240x160, rod crosses
+     hook at y=34 => --pivot-y = hanger width * 34/240. Unit top is
+     rod-y minus pivot-y; sway + morph rotate/scale around the pivot.
+   - Garment top measured at ~15% of the 1200x1600 canvas height
+     (range 4-25%: hoods/collars sit higher, into the neck), hem
+     mostly 95%, body centred x=50% on every asset;
+     --garment-top places that shoulder just under the hanger neck.
+   Layer order: garment (z1) < hanger (z2) within a unit; rod (z40)
+   above all units (z10-30) so it occludes each hook crossing and the
+   C-curve reads as wrapping over the rod. Garments/hangers proper
+   hang below the rod, so nothing else is hidden by it. */
 .mad-rack {
   width: 100vw; margin-left: calc(50% - 50vw);
   padding: 10px 0 8px;
   display: flex; flex-direction: column;
+  container-type: inline-size;
 }
 .mad-rail-wrap {
-  --rack-h: min(54svh, 500px);
-  --rod-y: 34px;
-  position: relative; height: calc(var(--rack-h) + var(--rod-y));
-  max-width: 1180px; width: 100%; margin-inline: auto;
+  --scene-h: min(640px, 164vw);
+  --rod-y: calc(var(--scene-h) * 0.17);
+  --unit-w: min(276px, 72vw);
+  --front-scale: 1.12;
+  --hanger-w: calc(var(--unit-w) * 0.38);
+  --pivot-y: calc(var(--hanger-w) * 0.1417);
+  --shoulder-y: calc(var(--pivot-y) + var(--unit-w) * 0.19);
+  --garment-top: calc(var(--shoulder-y) - var(--unit-w) * 1.3333 * var(--gtop, .15));
+  --unit-h: calc(var(--garment-top) + var(--unit-w) * 1.3333);
+  position: relative; height: var(--scene-h);
+  max-width: 1440px; width: 100%; margin-inline: auto;
   touch-action: pan-y; cursor: grab;
+  /* Faint tonal dot pattern, huge whitespace (reference scene). */
+  background-image: radial-gradient(circle, rgb(20 17 17 / 7%) 1.2px, transparent 1.3px);
+  background-size: 54px 54px;
+  background-position: center 12px;
 }
 .mad-rod {
-  position: absolute; top: var(--rod-y); left: 2.5%; right: 2.5%; height: 6px;
-  transform: translateY(-50%); border-radius: 3px; z-index: 1;
-  background: linear-gradient(180deg, #f2f0ed 0%, #c4c1bc 38%, #8f8c88 68%, #d8d5d1 100%);
-  box-shadow: 0 2px 3px rgb(20 17 17 / 22%), inset 0 1px 0 rgb(255 255 255 / 70%);
+  position: absolute; top: var(--rod-y); left: 4%; right: 4%; height: 7px;
+  transform: translateY(-50%); border-radius: 3.5px; z-index: 40;
+  background: linear-gradient(180deg, #f6f4f1 0%, #cfccc7 34%, #96938f 62%, #6f6d6a 82%, #c9c6c1 100%);
+  box-shadow: 0 3px 5px rgb(20 17 17 / 20%), inset 0 1px 0 rgb(255 255 255 / 80%);
 }
 .mad-bracket {
-  position: absolute; top: -11px; width: 8px; height: 28px; border-radius: 2px;
-  background: linear-gradient(90deg, #dedbd7, #a9a6a2);
-  box-shadow: inset 0 0 0 1px rgb(20 17 17 / 14%), 0 1px 2px rgb(20 17 17 / 18%);
+  position: absolute; top: 50%; width: 11px; height: 46px; border-radius: 3px;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 6px 0; box-sizing: border-box;
+  background: linear-gradient(90deg, #e6e3df, #b3b0ab 55%, #8d8a86);
+  box-shadow: inset 0 0 0 1px rgb(20 17 17 / 16%), 0 2px 4px rgb(20 17 17 / 18%);
 }
-.mad-bracket--l { left: -4px; }
-.mad-bracket--r { right: -4px; }
+.mad-bracket--l { left: -5.5px; }
+.mad-bracket--r { right: -5.5px; }
+.mad-bracket i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #f2f0ed, #7c7a76 70%, #55534f);
+  box-shadow: inset 0 0 0 1px rgb(20 17 17 / 25%);
+}
 .mad-hb {
-  position: absolute; left: 0; top: calc(var(--rod-y) - var(--rack-h) * 0.069);
-  width: calc(var(--rack-h) * 0.75); height: var(--rack-h);
+  position: absolute; left: 0; top: calc(var(--rod-y) - var(--pivot-y));
+  width: var(--unit-w); height: var(--unit-h);
   padding: 0; border: 0; background: none; cursor: grab;
-  transform-origin: 50% 6.9%;
+  transform-origin: 50% var(--pivot-y);
   touch-action: pan-y; -webkit-tap-highlight-color: transparent;
   will-change: transform;
+  pointer-events: none;
 }
 .mad-rail-wrap:active { cursor: grabbing; }
-.mad-hb { pointer-events: none; }
 .mad-hb:focus-visible { outline: 2px solid var(--brand-maroon-600); outline-offset: -6px; }
-.mad-hi { position: absolute; inset: 0; display: block; pointer-events: none; }
+.mad-layer {
+  position: absolute; inset: 0; display: block; pointer-events: none;
+  transform-origin: 50% var(--pivot-y);
+  transition: opacity 420ms ease, transform 620ms cubic-bezier(.22, 1.25, .36, 1);
+}
 .mad-garment {
-  object-fit: contain; pointer-events: none; user-select: none;
-  transition: opacity 420ms ease, transform 620ms cubic-bezier(.22, 1.25, .36, 1), filter 420ms ease;
-  transform-origin: 50% 6.9%;
+  position: absolute; left: 0; top: var(--garment-top); z-index: 1;
+  width: 100%; height: auto;
+  pointer-events: none; user-select: none;
+  filter: drop-shadow(0 14px 16px rgb(20 17 17 / 13%));
 }
-.mad-gs { opacity: 1; filter: drop-shadow(0 12px 14px rgb(20 17 17 / 12%)); }
-.mad-gf { opacity: 0; transform: scaleX(.42); }
-.mad-hb.is-active .mad-gs { opacity: 0; transform: scaleX(1.55); }
-.mad-hb.is-active .mad-gf {
-  opacity: 1; transform: scale(.94);
-  filter: drop-shadow(0 26px 28px rgb(20 17 17 / 18%));
+.mad-hanger {
+  position: absolute; left: 50%; top: 0; z-index: 2;
+  width: var(--hanger-w); height: auto;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 4px rgb(20 17 17 / 22%));
+  pointer-events: none;
 }
+.mad-layer--front .mad-hanger { transform: translateX(-50%) scale(1.37); transform-origin: 50% 21.25%; }
+.mad-layer--side { opacity: 1; transform: scaleX(1); }
+.mad-layer--front { opacity: 0; transform: scaleX(.42) scale(var(--front-scale)); }
+.mad-hb.is-active .mad-layer--side { opacity: 0; transform: scaleX(1.55); }
+.mad-hb.is-active .mad-layer--front { opacity: 1; transform: scaleX(1) scale(var(--front-scale)); }
+.mad-hb.is-active .mad-garment { filter: drop-shadow(0 26px 28px rgb(20 17 17 / 18%)); }
 .mad-hb.is-dragging .mad-garment { filter: drop-shadow(0 34px 30px rgb(20 17 17 / 24%)); }
 .mad-caption {
-  min-height: 76px; padding-top: 10px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  width: 100%; max-width: 1440px; margin-inline: auto;
+  min-height: 44px; padding: 14px 4% 96px; box-sizing: border-box;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
 }
 .mad-cn {
-  font-size: 11px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-600);
+  font-size: 11px; font-weight: 500; letter-spacing: .22em; text-transform: uppercase;
+  color: var(--ink-600); text-align: right;
 }
-.mad-caption-concept { color: var(--brand-maroon-600); }
-.mad-ch { font-size: 11px; letter-spacing: .08em; color: var(--ink-600); opacity: .75; }
+.mad-ch { font-size: 11px; letter-spacing: .08em; color: var(--ink-600); opacity: .75; white-space: nowrap; }
 
 /* --- Scroll try-on: quiet stage, floating cutout --- */
 .mad-to { height: 340vh; margin-inline: calc(-1 * var(--space-20)); }
@@ -162,9 +210,14 @@ html, body { overflow-x: clip; }
 /* --- Tablet / desktop: the screenshot --- */
 @media (min-width: 48rem) {
   .mad h2 { font-size: 36px; }
-  .mad-rack { padding-top: 64px; }
-  .mad-rail-wrap { --rack-h: 620px; --rod-y: 40px; }
-  .mad-caption { padding-top: 28px; }
+  .mad-rack { padding-top: 40px; }
+  /* Tablet: bigger units, front still scaled up a touch. */
+  .mad-rail-wrap {
+    --scene-h: 600px;
+    --unit-w: min(270px, 35cqw);
+    --front-scale: 1.08;
+  }
+  .mad-caption { padding-top: 20px; }
   .mad-col--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mad-col--pile { height: 2050px; }
   .mad-col--pile .mad-card { width: 24%; }
@@ -174,6 +227,19 @@ html, body { overflow-x: clip; }
   .mad-sg { flex: 1.15; height: 100%; margin-top: 0; }
   .mad-li { width: min(34vw, 470px); margin-inline: auto; left: 0; right: 0; }
   .mad-ghost { right: -24px; width: 200px; }
+}
+
+/* Desktop rack: wider scene, smaller garments, airy reference spacing.
+   Unit 19.8cqw (cap 286px at the 1440px scene cap), front at natural
+   scale (~2.7x side body), rod at 17% of a 44cqw scene (cap 630px). */
+@media (min-width: 64rem) {
+  .mad-layer--front .mad-hanger { transform: translateX(-50%); }
+  .mad-rail-wrap {
+    --hanger-w: calc(var(--unit-w) * 0.52);
+    --scene-h: clamp(520px, 44cqw, 630px);
+    --unit-w: min(286px, 19.8cqw);
+    --front-scale: 1;
+  }
 }
 
 /* Hand-rolled motion (no library — JS budget) */
@@ -192,6 +258,6 @@ html, body { overflow-x: clip; }
 @keyframes mad-detail-in { from { opacity: 0; transform: translateY(28px) scale(.96); } to { opacity: 1; transform: none; } }
 .mad-detail-in { animation: mad-detail-in 500ms cubic-bezier(.22, 1.25, .36, 1); }
 @media (prefers-reduced-motion: reduce) {
-  .mad-garment, .mad-stage, .mad-progress span { transition: none; }
+  .mad-layer, .mad-stage, .mad-progress span { transition: none; }
   .mad-swing-0, .mad-swing-1, .mad-swing-2, .mad-fs, .mad-ln, .mad-fade-in, .mad-detail-in { animation: none; }
 }

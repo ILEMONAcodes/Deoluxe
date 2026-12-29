@@ -5,18 +5,21 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
- * Mad rack v4 (feat/rack-drag-fix, local show-first).
- * Solomon live feedback 2026-12-29: hangers must sit ON the rod, garments
- * drag along the rod to reorder, tap pulls a garment front to see it
- * better, cutouts sharp + complete, "Rail it" mode removed, graphic
- * hoodies + statement caps join the collection.
+ * Mad rack v5 (feat/rack-drag-fix, local show-first) — separate layers,
+ * per Solomon's rod-for-rod / hanger-for-hanger analysis 2026-12-29:
+ *   1. Rod    = CSS (92% width, wall brackets + screws, ~17% scene height)
+ *   2. Hanger = ONE inline-SVG component reused identically for every
+ *      garment (side = walnut neck/shoulder tip, front = walnut triangle;
+ *      same thin dark hook stem + C-curve wrapping over the rod).
+ *   3. Garment = garment-only cutouts, NO baked hanger/hook.
+ * Never bake hanger+hook into generated garment images again: every
+ * generation draws a different hanger and alignment becomes impossible.
  *
- * Asset contract (assets-v4/process.py): every rack cutout is a
- * 1200x1600 transparent canvas, hook top-centre at (600, 64), garment
- * complete with generous margin. The rod therefore passes through the
- * hook curve at 6.9% of image height for EVERY garment — alignment is
- * by construction, not by eye. No giant CSS scaling (v3 scaled side
- * images 7.2x, which cropped + softened them and threw hooks off-rod).
+ * Asset contract: deoluxe-garment-{stem}-{side,front}.webp, 1200x1600
+ * transparent canvas, garment centred x=50% (measured across all 22:
+ * top ~15% of canvas height, hem mostly 95%, side body ~31% of
+ * canvas width, front body ~85% — tunable via CSS vars in mad.css). Hook/rod contact is the physics pivot: sway and
+ * the side<->front morph both rotate/scale around it.
  * Hand-rolled springs (D-043): no animation library.
  */
 
@@ -26,28 +29,32 @@ type Concept = {
   note: string;
   src: string;
   side: string;
+  n: number;
 };
 
 // [id, name, note, cutout stem, try-on stage colour, dark stage?]
 const RAW: [string, string, string][] = [
-  ["varsity", "Varsity Jacket — Maroon", "Wool body, gold snaps"],
+  ["varsity", "Varsity Jacket — Maroon", "Wool, gold snaps"],
   ["vest", "Sleeveless Vest — Black", "Chest monogram"],
   ["graphic-maroon", "Graphic Hoodie — Maroon", "DEOLUXE print"],
   ["hoodie", "Zip Hoodie — Cream", "Gold zip"],
-  ["blazer", "Blazer — Maroon", "Tailored cut, gold buttons"],
+  ["blazer", "Blazer — Maroon", "Tailored, gold buttons"],
   ["graphic-black", "Graphic Hoodie — Black", "DEOLUXE print"],
   ["knit-vest", "Hooded Knit Vest — Forest", "Hood, gold zip"],
   ["graphic-white", "Graphic Hoodie — White", "DEOLUXE print"],
-  ["track", "Track Jacket — Black / Cream", "Colour-block sleeves"],
+  ["track", "Track Jacket — Black / Cream", "Colour-block"],
   ["graphic-forest", "Graphic Hoodie — Forest", "DEOLUXE print"],
   ["graphic-cream", "Graphic Hoodie — Cream", "DEOLUXE print"],
 ];
-const CONCEPTS: Concept[] = RAW.map(([id, name, note]) => { const stem = id === "knit-vest" ? "knitvest" : id; return {
-  id, name, note,
-  src: `/images/concepts/deoluxe-rack-${stem}-front.webp`,
-  side: `/images/concepts/deoluxe-rack-${stem}-side.webp`,
+const CONCEPTS: Concept[] = RAW.map(([id, name, note], n) => { const stem = id === "knit-vest" ? "knitvest" : id; return {
+  id, name, note, n,
+  src: `/images/concepts/deoluxe-garment-${stem}-front.webp`,
+  side: `/images/concepts/deoluxe-garment-${stem}-side.webp`,
 }; });
 const BY_ID={get:(id:string)=>CONCEPTS.find(c=>c.id===id)};
+// Measured garment-top (alpha bbox top / canvas height) per view, so
+// every shoulder lands at the same line under the one hanger neck.
+const GTOP: [number, number][] = [[.156,.164],[.196,.209],[.25,.225],[.155,.139],[.139,.144],[.205,.133],[.189,.134],[.158,.131],[.141,.151],[.234,.201],[.201,.205]];
 
 const LOOKS = [
   { ...CONCEPTS[5], stage: "#f3f0eb", dark: false },
@@ -58,21 +65,7 @@ const LOOKS = [
 
 /* Collection: tops + graphic hoodies + caps + trousers. */
 type Piece = { id: string; name: string; note: string; src: string };
-const EXTRA: [string, string, string][] = [
-  ["statement-cap-black", "Statement Trucker — Black", "Puff-letter front"],
-  ["cap-maroon", "Snapback — Maroon", "Flat brim"],
-  ["trouser-maroon-cargo", "Cargo Trousers — Maroon", "Baggy fit, flap pockets"],
-  ["statement-cap-maroon", "Statement Trucker — Maroon", "Puff-letter front"],
-  ["cap-black", "Dad Cap — Black Corduroy", "Curved brim"],
-  ["trouser-black-baggy", "Baggy Sweatpants — Black", "Drawstring waist"],
-  ["statement-cap-navy", "Statement Trucker — Navy", "Puff-letter front"],
-  ["cap-cream", "Trucker — Cream", "Mesh back"],
-  ["trouser-cream-wide", "Wide-Leg Trousers — Cream", "Pleated tailored cut"],
-  ["statement-cap-forest", "Statement Trucker — Forest", "Puff-letter front"],
-  ["cap-forest", "Snapback — Forest", "Flat brim"],
-  ["trouser-forest-track", "Velvet Track Pants — Forest", "Gold side stripe"],
-  ["statement-cap-cream", "Statement Trucker — Cream", "Maroon puff letters"],
-];
+const EXTRA = "statement-cap-black|Statement Trucker — Black|Puff-letter front;cap-maroon|Snapback — Maroon|Flat brim;trouser-maroon-cargo|Cargo Trousers — Maroon|Baggy, flap pockets;statement-cap-maroon|Statement Trucker — Maroon|Puff-letter front;cap-black|Dad Cap — Black Corduroy|Curved brim;trouser-black-baggy|Baggy Sweatpants — Black|Drawstring;statement-cap-navy|Statement Trucker — Navy|Puff-letter front;cap-cream|Trucker — Cream|Mesh back;trouser-cream-wide|Wide-Leg Trousers — Cream|Pleated;statement-cap-forest|Statement Trucker — Forest|Puff-letter front;cap-forest|Snapback — Forest|Flat brim;trouser-forest-track|Velvet Track Pants — Forest|Gold stripe;statement-cap-cream|Statement Trucker — Cream|Puff letters".split(";").map(r=>r.split("|"));
 const EXTRA_PIECES: Piece[] = EXTRA.map(([id, name, note]) => ({
   id, name, note,
   src: `/images/concepts/deoluxe-pile-${id}.webp`,
@@ -107,11 +100,11 @@ function DetailSheet({ piece, onClose }: { piece: Piece; onClose: () => void }) 
         className="mad-detail mad-detail-in"
         role="dialog"
         aria-modal="true"
-        aria-label={`${piece.name}, concept detail`}
+        aria-label={piece.name}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mad-di">
-          <Image src={piece.src} alt={piece.name} fill sizes="92vw" className="object-contain" />
+          <Image src={piece.src} alt={piece.name} fill sizes="92vw" loading="eager" className="object-contain" />
         </div>
         <div className="mad-dc">
           <h3>{piece.name} <span className="mad-tag">Concept</span></h3>
@@ -127,10 +120,67 @@ function DetailSheet({ piece, onClose }: { piece: Piece; onClose: () => void }) 
 }
 
 /* ------------------------------------------------------------------ */
-/* 1. Hero rack — hooks on the rod, drag to reorder, tap to pull front */
+/* 1. Hero rack — rod / hanger / garment as separate layers            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * The ONE hanger. Identical hook on every garment and in both views:
+ * thin dark stem rising from the walnut neck, C-curve wrapping over
+ * the rod. viewBox 240x160; rod centre (the pivot) crosses the hook
+ * curve at y=34, dead centre x=120. CSS --pivot-y mirrors 34/240 of
+ * the rendered hanger width, so the pivot sits on the rod by
+ * construction at any size.
+ */
+const HOOK_D = "M120 90 V56 C120 38 131 26 143 28 C154 30 158 41 152 50";
+
+function Hanger({ variant }: { variant: "side" | "front" }) {
+  return (
+    <svg
+      className={`mad-hanger mad-hanger--${variant}`}
+      viewBox="0 0 240 160"
+      aria-hidden="true"
+      focusable="false"
+      data-hanger={variant}
+    >
+
+      {variant === "front" ? (
+        <g>
+          {/* Walnut triangular arms, tips sloping to the shoulders. */}
+          <path
+            d="M120 84 L22 130 Q14 138 22 145 Q30 150 44 145 L120 112 L196 145 Q210 150 218 145 Q226 138 218 130 Z"
+            fill="#5a351c"
+          />
+          <path d="M124 90 C148 100 180 116 212 130" fill="none" stroke="#e8b98a" strokeOpacity="0.3" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      ) : (
+        <g>
+          {/* Side view: tapered walnut neck + shoulder tip only. */}
+          <path
+            d="M120 78 C128 82 132 96 132.5 114 C133 132 129 146 120 152 C111 146 107 132 107.5 114 C108 96 112 82 120 78 Z"
+            fill="#5d3419"
+          />
+          <ellipse cx="120" cy="82" rx="10" ry="5.5" fill="#5a351c" />
+        </g>
+      )}
+
+      {/* Hook: same path both views. Rod (z above units) occludes the
+          crossing, so the curve reads as wrapping over the rod. */}
+      <path d={HOOK_D} fill="none" stroke="#26282b" strokeWidth="5" strokeLinecap="round" data-hook="true" />
+    </svg>
+  );
+}
+
 type Phys = { x: number; v: number; angle: number; av: number };
+
+// Slot centres span 8%..92% on desktop (rod is 4%..96%): pitch =
+// 8.4% of scene width, side body ~6.1% => airy gap ~0.37x side width
+// with 11 tops. Mobile compresses to a 30px inset; the pulled-front
+// garment fills the width and neighbours peek from behind it.
+const slotPad = (width: number) => (width >= 1024 ? width * 0.08 : width >= 768 ? width * 0.06 : 30);
+const slotXAt = (index: number, width: number, n: number) => {
+  const pad = slotPad(width);
+  return pad + (index * (width - pad * 2)) / (n - 1);
+};
 
 function HeroRack() {
   const [order, setOrder] = useState<string[]>(CONCEPTS.map((c) => c.id));
@@ -151,11 +201,6 @@ function HeroRack() {
     lastX: number; lastT: number; vel: number; moved: boolean; pointerId: number;
   } | null>(null);
 
-  const slotX = (index: number, width: number) => {
-    const n = orderRef.current.length;
-    const pad = Math.min(64, width * 0.09);
-    return pad + (index * (width - pad * 2)) / (n - 1);
-  };
 
   /* Spring loop: every garment eases to its slot; pendulum angle from
      horizontal velocity, pivoting at the hook. Direct DOM writes. */
@@ -170,14 +215,16 @@ function HeroRack() {
         const width = wrap.clientWidth;
         orderRef.current.forEach((id, i) => {
           let p = phys.current.get(id);
-          if (!p) { p = { x: slotX(i, width), v: 0, angle: 0, av: 0 }; phys.current.set(id, p); }
+          if (!p) { p = { x: slotXAt(i, width, orderRef.current.length), v: 0, angle: 0, av: 0 }; phys.current.set(id, p); }
           const isDrag = drag.current?.id === id && drag.current.moved;
           if (!isDrag) {
-            let target = slotX(i, width);
+            let target = slotXAt(i, width, orderRef.current.length);
             // Pulled-front garment must be fully visible even at rod ends:
             // slide its hook inward so the front view never clips.
             if (id === activeRef.current) {
-              const half = Math.min(width * 0.46, 235);
+              // Half the pulled-front body (+margin): ~2.5x side width
+              // desktop, near full-width on mobile.
+              const half = width >= 1024 ? Math.min(132, width * 0.098) : width >= 768 ? 124 : width * 0.44;
               target = Math.max(half, Math.min(width - half, target));
             }
             const k = reduce ? 400 : 90;
@@ -210,7 +257,7 @@ function HeroRack() {
 
   const indexFromX = (x: number, width: number) => {
     const n = orderRef.current.length;
-    const pad = Math.min(64, width * 0.09);
+    const pad = slotPad(width);
     const t = (x - pad) / Math.max(1, width - pad * 2);
     return Math.max(0, Math.min(n - 1, Math.round(t * (n - 1))));
   };
@@ -223,7 +270,7 @@ function HeroRack() {
     const p = phys.current.get(id);
     drag.current = {
       id, startX: e.clientX, startY: e.clientY,
-      baseX: p ? p.x : slotX(orderRef.current.indexOf(id), wrap.clientWidth),
+      baseX: p ? p.x : slotXAt(orderRef.current.indexOf(id), wrap.clientWidth, orderRef.current.length),
       lastX: e.clientX, lastT: performance.now(), vel: 0,
       moved: false, pointerId: e.pointerId,
     };
@@ -308,8 +355,8 @@ function HeroRack() {
         onPointerCancel={() => endDrag(true)}
       >
         <div className="mad-rod" aria-hidden="true">
-          <span className="mad-bracket mad-bracket--l" />
-          <span className="mad-bracket mad-bracket--r" />
+          <span className="mad-bracket mad-bracket--l"><i /><i /></span>
+          <span className="mad-bracket mad-bracket--r"><i /><i /></span>
         </div>
         {order.map((id, i) => {
           const piece = BY_ID.get(id)!;
@@ -322,15 +369,22 @@ function HeroRack() {
               type="button"
               data-garment={id}
               data-order-index={i}
-              aria-label={`${piece.name}, concept`}
+              aria-label={piece.name}
               className={`mad-hb${isActive ? " is-active" : ""}${isDrag ? " is-dragging" : ""}`}
               style={{ zIndex: isDrag ? 30 : isActive ? 20 : 10 - Math.abs(i - order.indexOf(activeId)) }}
               onClick={onKeyTap(id)}
               onFocus={() => setActiveId(id)}
             >
-              <span className="mad-hi">
-                <Image src={piece.side} alt="" fill sizes="420px" className="mad-garment mad-gs" loading="eager" />
-                <Image src={piece.src} alt="" fill sizes="640px" className="mad-garment mad-gf" loading="eager" />
+              {/* Two layers, each garment-under-hanger, crossfading
+                  around the hook pivot. Rod sits above both (z-order
+                  in mad.css) so hooks read as wrapping over it. */}
+              <span className="mad-layer mad-layer--side" style={{ "--gtop": GTOP[piece.n][0] } as React.CSSProperties}>
+                <Image src={piece.side} alt="" width={1200} height={1600} sizes="380px" loading="eager" className="mad-garment" />
+                <Hanger variant="side" />
+              </span>
+              <span className="mad-layer mad-layer--front" style={{ "--gtop": GTOP[piece.n][1] } as React.CSSProperties}>
+                <Image src={piece.src} alt="" width={1200} height={1600} sizes="520px" loading="eager" className="mad-garment" />
+                <Hanger variant="front" />
               </span>
             </button>
           );
@@ -338,10 +392,10 @@ function HeroRack() {
       </div>
 
       <div className="mad-caption">
+        <p className="mad-ch">Drag · tap to view</p>
         <p key={current.id} className="mad-cn mad-fs">
           Deoluxe {current.name} · Concept
         </p>
-        <p className="mad-ch">Drag · tap to view</p>
       </div>
       {detail ? <DetailSheet piece={detail} onClose={() => setDetail(null)} /> : null}
     </section>
@@ -397,11 +451,11 @@ function TryOn() {
         </div>
         <div className="mad-sg">
           <div key={look.id} className="mad-li mad-ln">
-            <Image src={look.src} alt={look.name} fill sizes="78vw" className="object-contain" loading="eager" />
+            <Image src={look.src} alt={look.name} fill sizes="78vw" loading="eager" className="object-contain" />
           </div>
           {next ? (
             <div className="mad-ghost" aria-hidden="true">
-              <Image src={next.src} alt="" fill className="object-contain" />
+              <Image src={next.src} alt="" fill loading="eager" className="object-contain" />
             </div>
           ) : null}
         </div>
@@ -488,10 +542,10 @@ function Modes() {
                 : undefined
             }
             onClick={() => setSelected(piece)}
-            aria-label={`${piece.name}, concept detail`}
+            aria-label={piece.name}
           >
             <span className="mad-ci">
-              <Image src={piece.src} alt="" fill sizes="46vw" className="object-contain" loading="eager" />
+              <Image src={piece.src} alt="" fill sizes="46vw" loading="eager" className="object-contain" />
             </span>
             <span className="mad-cc">
               <strong>{piece.name}</strong>
