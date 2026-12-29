@@ -3,11 +3,11 @@
   --brand-maroon-600: #650a09;
   --brand-maroon-500: #7f1514;
   --brand-maroon-100: #f4e3e2;
-  --ivory-50: #faf7f4;
-  --ivory-100: #f2ede8;
+  --ivory-50: #fbf9f6;
+  --ivory-100: #f4f0ea;
   --ink-900: #141111;
-  --ink-600: #5e5856;
-  --ink-300: #c9c2be;
+  --ink-600: #6f6864;
+  --ink-300: #d8d1c9;
   --white: #fff;
   --success: #1f7a4d;
   --error: #b3261e;
@@ -25,19 +25,19 @@
   --space-64: 64px;
   --space-80: 80px;
   --touch: 44px;
-  --button-height: 52px;
-  --radius-input: 16px;
-  --radius-image: 20px;
-  --radius-card: 24px;
+  --button-height: 48px;
+  --radius-input: 4px;
+  --radius-image: 3px;
+  --radius-card: 6px;
   --radius-pill: 999px;
-  --content-max: 1200px;
-  --header-mobile: 76px;
-  --header-desktop: 100px;
-  --nav-height: 64px;
+  --content-max: 1280px;
+  --header-mobile: 64px;
+  --header-desktop: 78px;
+  --nav-height: 58px;
   --hero-mobile-image: 280px;
   --hero-desktop-height: 510px;
   --hero-copy-width: 470px;
-  --shadow-nav: 0 12px 32px rgb(20 17 17 / 18%);
+  --shadow-nav: 0 10px 30px rgb(20 17 17 / 10%);
   --motion-fast: 200ms;
 }
 

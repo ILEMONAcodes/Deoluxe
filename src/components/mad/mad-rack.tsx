@@ -19,36 +19,71 @@ type Concept = {
   name: string;
   note: string;
   src: string;
+  side: string;
   alt: string;
   stage: string;
   dark?: boolean;
 };
 
-// [id, name, note, image file, try-on stage colour, dark stage?]
+// [id, name, note, cutout stem, try-on stage colour, dark stage?]
 const RAW: [string, string, string, string, string, boolean?][] = [
-  ["varsity", "Varsity Jacket — Maroon", "Wool body, gold snaps, chest monogram", "maroon-varsity-jacket-hanger", "#f4e3e2"],
-  ["vest-cap", "Vest & Cap — Black / Maroon", "Sleeveless vest with matching snapback", "black-vest-maroon-cap-hanger", "#f2ede8"],
-  ["hoodie", "Zip Hoodie — Cream", "Heavyweight fleece, gold zip, tonal chest logo", "cream-zip-hoodie-hanger", "#faf7f4"],
-  ["blazer", "Blazer — Maroon", "Tailored overshirt cut, gold buttons", "maroon-blazer-hanger", "#650a09", true],
-  ["knit-vest", "Hooded Knit Vest — Forest", "Sleeveless knit, drawstring hood, gold zip", "forest-hooded-knit-vest-hanger", "#e3ece5"],
-  ["track-set", "Track Set — Black / Cream", "Colour-block jacket and matching pants", "black-cream-track-set-hangers", "#ece7e1"],
+  ["varsity", "Varsity Jacket — Maroon", "Wool body, gold snaps, chest monogram", "varsity", "#f6efec"],
+  ["vest", "Sleeveless Vest — Black", "Clean sleeveless cut, chest monogram", "vest", "#f3f0eb"],
+  ["hoodie", "Zip Hoodie — Cream", "Heavyweight fleece, gold zip, tonal chest logo", "hoodie", "#faf7f2"],
+  ["blazer", "Blazer — Maroon", "Tailored overshirt cut, gold buttons", "blazer", "#650a09", true],
+  ["knit-vest", "Hooded Knit Vest — Forest", "Sleeveless knit, drawstring hood, gold zip", "knitvest", "#eef1ec"],
+  ["track", "Track Jacket — Black / Cream", "Colour-block sleeves, maroon stripe", "track", "#f1ede7"],
 ];
-const CONCEPTS: Concept[] = RAW.map(([id, name, note, file, stage, dark]) => ({
+const CONCEPTS: Concept[] = RAW.map(([id, name, note, stem, stage, dark]) => ({
   id, name, note, stage, dark,
-  src: `/images/concepts/deoluxe-concept-${file}.webp`,
+  src: `/images/concepts/deoluxe-rack-${stem}-front.webp`,
+  side: `/images/concepts/deoluxe-rack-${stem}-side.webp`,
   alt: `${name} — Deoluxe concept garment on a hanger`,
 }));
 
 const LOOKS = [CONCEPTS[0], CONCEPTS[2], CONCEPTS[3], CONCEPTS[5]];
 
+/* Pile collection: tops + caps + trousers (Solomon 2026-12-29). */
+type Piece = { id: string; name: string; note: string; src: string; alt: string };
+const EXTRA: [string, string, string, string][] = [
+  ["cap-maroon", "Snapback — Maroon", "Structured flat brim, ivory monogram", "deoluxe-pile-cap-maroon"],
+  ["cap-black", "Dad Cap — Black Corduroy", "Curved brim, gold monogram", "deoluxe-pile-cap-black"],
+  ["cap-cream", "Trucker — Cream", "Mesh back, maroon monogram", "deoluxe-pile-cap-cream"],
+  ["cap-forest", "Snapback — Forest", "Flat brim, ivory monogram", "deoluxe-pile-cap-forest"],
+  ["trouser-maroon-cargo", "Cargo Trousers — Maroon", "Baggy fit, flap pockets", "deoluxe-pile-trouser-maroon-cargo"],
+  ["trouser-black-baggy", "Baggy Sweatpants — Black", "Drawstring waist, elastic cuffs", "deoluxe-pile-trouser-black-baggy"],
+  ["trouser-cream-wide", "Wide-Leg Trousers — Cream", "Pleated tailored cut", "deoluxe-pile-trouser-cream-wide"],
+  ["trouser-forest-track", "Velvet Track Pants — Forest", "Gold side stripe, elastic cuffs", "deoluxe-pile-trouser-forest-track"],
+];
+const EXTRA_PIECES: Piece[] = EXTRA.map(([id, name, note, file]) => ({
+  id, name, note,
+  src: `/images/concepts/${file}.webp`,
+  alt: `${name} — Deoluxe concept piece`,
+}));
+const TOPS: Piece[] = CONCEPTS.map(({ id, name, note, src, alt }) => ({ id, name, note, src, alt }));
+/* Interleaved so caps + trousers mix through the pile, not tacked on. */
+const COLLECTION: Piece[] = [
+  TOPS[0], EXTRA_PIECES[0], TOPS[2], EXTRA_PIECES[4], TOPS[3], EXTRA_PIECES[1],
+  TOPS[4], EXTRA_PIECES[5], TOPS[5], EXTRA_PIECES[2], TOPS[1], EXTRA_PIECES[6],
+  EXTRA_PIECES[3], EXTRA_PIECES[7],
+];
+
 /* Seeded pile transforms — same "mess" every visit, Elo-style. */
 const PILE = [
-  { left: "2%", top: "4%", rotate: -7, z: 3 },
-  { left: "52%", top: "0%", rotate: 6, z: 2 },
-  { left: "26%", top: "30%", rotate: 3, z: 5 },
-  { left: "58%", top: "38%", rotate: -5, z: 4 },
-  { left: "4%", top: "56%", rotate: 8, z: 2 },
-  { left: "46%", top: "64%", rotate: -3, z: 6 },
+  { left: "0%", top: "0%", rotate: -7, z: 3 },
+  { left: "54%", top: "0%", rotate: 6, z: 2 },
+  { left: "27%", top: "13%", rotate: 3, z: 6 },
+  { left: "58%", top: "20%", rotate: -5, z: 4 },
+  { left: "2%", top: "24%", rotate: 8, z: 2 },
+  { left: "30%", top: "36%", rotate: -3, z: 7 },
+  { left: "62%", top: "40%", rotate: 7, z: 3 },
+  { left: "0%", top: "46%", rotate: -6, z: 4 },
+  { left: "52%", top: "54%", rotate: 4, z: 5 },
+  { left: "24%", top: "58%", rotate: -8, z: 6 },
+  { left: "64%", top: "66%", rotate: -4, z: 2 },
+  { left: "4%", top: "68%", rotate: 5, z: 3 },
+  { left: "34%", top: "78%", rotate: 2, z: 7 },
+  { left: "60%", top: "82%", rotate: -7, z: 4 },
 ];
 
 function useReducedMotion() {
@@ -72,7 +107,7 @@ function ConceptTag() {
 /* ------------------------------------------------------------------ */
 
 function HeroRack() {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(2);
   const [pulls, setPulls] = useState(0);
   const router = useRouter();
   const current = CONCEPTS[active];
@@ -86,14 +121,9 @@ function HeroRack() {
 
   return (
     <section className="mad-rack" aria-labelledby="mad-rack-title">
-      <div className="mad-rack-head">
-        <p className="eyebrow">The rack · concepts</p>
-        <h2 id="mad-rack-title">Pull one off the rail.</h2>
-        <p className="mad-sub">Hover, tap or tab through the hangers. Tap the pulled piece again to shop.</p>
-      </div>
-
+      <h2 id="mad-rack-title" className="mad-sr">The Deoluxe rack — concept garments on hangers</h2>
       <div className="mad-rail-wrap">
-        <div className="mad-rail" aria-hidden="true" />
+        <div className="mad-rail" aria-hidden="true"><span className="mad-bracket mad-bracket--l" /><span className="mad-bracket mad-bracket--r" /></div>
         <div className="mad-slots" role="listbox" aria-label="Concept garments on a rail">
           {CONCEPTS.map((piece, i) => {
             const isActive = i === active;
@@ -106,7 +136,7 @@ function HeroRack() {
                 aria-selected={isActive}
                 aria-label={`${piece.name}, concept${isActive ? ", pulled forward. Activate again to shop" : ""}`}
                 className={`mad-slot${isActive ? " is-active" : ""}`}
-                style={{ flexGrow: isActive ? 5.2 : 1 }}
+                style={{ flexGrow: isActive ? 7 : 1 }}
                 onMouseEnter={() => pull(i)}
                 onFocus={() => pull(i)}
                 onClick={() => (isActive ? router.push("/shop") : pull(i))}
@@ -116,17 +146,8 @@ function HeroRack() {
                   className={`mad-hanger${pulls > 0 && distance <= 2 ? ` mad-swing-${distance}` : ""}`}
                   style={{ animationDelay: `${distance * 90}ms` }}
                 >
-                  <span className="mad-hook" aria-hidden="true" />
-                  <span className="mad-slot-img">
-                    <Image
-                      src={piece.src}
-                      alt=""
-                      fill
-                      sizes="(min-width: 1024px) 420px, 62vw"
-                      className="object-cover"
-                      priority={i === 0}
-                    />
-                  </span>
+                  <Image src={piece.side} alt="" fill sizes="(min-width: 1024px) 180px, 90px" className="mad-garment mad-garment--side" priority={i === 2} loading="eager" />
+                  <Image src={piece.src} alt="" fill sizes="(min-width: 1024px) 460px, 62vw" className="mad-garment mad-garment--front" priority={i === 2} loading="eager" />
                 </span>
               </button>
             );
@@ -135,15 +156,10 @@ function HeroRack() {
       </div>
 
       <div className="mad-caption" aria-live="polite">
-        <div key={current.id} className="mad-caption-inner mad-fade-slide">
-          <div>
-            <h3>{current.name} <ConceptTag /></h3>
-            <p>{current.note}. No price yet — tell us if it should exist.</p>
-          </div>
-          <Link prefetch={false} href="/shop" className="mad-view">
-            View in shop →
-          </Link>
-        </div>
+        <p key={current.id} className="mad-caption-name mad-fade-slide">
+          Deoluxe {current.name} <span className="mad-caption-concept">· Concept</span>
+        </p>
+        <Link prefetch={false} href="/shop" className="mad-view">View in shop</Link>
       </div>
     </section>
   );
@@ -199,7 +215,7 @@ function TryOn() {
       >
         <div className="mad-stage-copy">
           <p className="eyebrow">Try-on · {LOOKS.length} looks</p>
-          <h2 id="mad-tryon-title">Scroll to dress the rail.</h2>
+          <h2 id="mad-tryon-title">Scroll to try each one on.</h2>
           <div key={look.id} className="mad-fade-slide">
             <h3>{look.name} <ConceptTag /></h3>
             <p>{look.note}.</p>
@@ -216,11 +232,11 @@ function TryOn() {
 
         <div className="mad-stage-garment">
           <div key={look.id} className="mad-look-img mad-look-in">
-            <Image src={look.src} alt={look.alt} fill sizes="(min-width: 1024px) 460px, 78vw" className="object-cover" />
+            <Image src={look.src} alt={look.alt} fill sizes="(min-width: 1024px) 460px, 78vw" className="object-contain" loading="eager" />
           </div>
           {next ? (
             <div className="mad-ghost" aria-hidden="true">
-              <Image src={next.src} alt="" fill sizes="240px" className="object-cover" />
+              <Image src={next.src} alt="" fill sizes="240px" className="object-contain" />
             </div>
           ) : null}
         </div>
@@ -242,7 +258,7 @@ const MODES: { id: Mode; label: string }[] = [
 
 function Modes() {
   const [mode, setMode] = useState<Mode>("pile");
-  const [selected, setSelected] = useState<Concept | null>(null);
+  const [selected, setSelected] = useState<Piece | null>(null);
   const reduce = useReducedMotion();
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const firstRects = useRef<DOMRect[] | null>(null);
@@ -302,7 +318,7 @@ function Modes() {
       </div>
 
       <div className={`mad-collection mad-collection--${mode}`}>
-        {CONCEPTS.map((piece, i) => (
+        {COLLECTION.map((piece, i) => (
           <button
             key={piece.id}
             ref={(el) => { cardRefs.current[i] = el; }}
@@ -317,7 +333,7 @@ function Modes() {
             aria-label={`${piece.name}, concept. Open detail`}
           >
             <span className="mad-card-img">
-              <Image src={piece.src} alt="" fill sizes="(min-width: 1024px) 360px, 46vw" className="object-cover" />
+              <Image src={piece.src} alt="" fill sizes="(min-width: 1024px) 360px, 46vw" className="object-contain" loading="eager" />
             </span>
             {mode !== "rail" ? (
               <span className="mad-card-copy">
@@ -339,7 +355,7 @@ function Modes() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mad-detail-img">
-              <Image src={selected.src} alt={selected.alt} fill sizes="(min-width: 768px) 520px, 92vw" className="object-cover" />
+              <Image src={selected.src} alt={selected.alt} fill sizes="(min-width: 768px) 520px, 92vw" className="object-contain" />
             </div>
             <div className="mad-detail-copy">
               <h3>{selected.name} <ConceptTag /></h3>
