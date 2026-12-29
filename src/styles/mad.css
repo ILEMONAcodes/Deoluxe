@@ -1,0 +1,172 @@
+/* Mad rack prototype — concept garments, clothes only. Transform/opacity only. */
+
+.mad { display: flex; flex-direction: column; gap: var(--space-64); }
+.mad h2 { font-family: var(--font-playfair), serif; font-weight: 400; font-size: 30px; line-height: 1.15; }
+.mad h3 { font-family: var(--font-playfair), serif; font-weight: 500; font-size: 20px; line-height: 1.25; }
+.mad-sub { color: var(--ink-600); font-size: 13px; margin-top: var(--space-8); }
+.mad-tag {
+  display: inline-block; vertical-align: middle; margin-left: var(--space-8);
+  padding: 2px 10px; border-radius: var(--radius-pill);
+  background: var(--brand-maroon-100); color: var(--brand-maroon-700);
+  font-family: var(--font-inter), sans-serif; font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.mad-view {
+  display: inline-flex; align-items: center; min-height: var(--touch);
+  padding: 0 var(--space-20); border-radius: var(--radius-pill);
+  background: var(--brand-maroon-600); color: var(--white);
+  font-size: 13px; font-weight: 600; flex-shrink: 0;
+}
+.mad-view:hover { background: var(--brand-maroon-500); }
+
+/* --- Hero rack --- */
+.mad-rack { display: flex; flex-direction: column; gap: var(--space-20); }
+.mad-loading { min-height: 320px; }
+.mad-rail-wrap { position: relative; padding-top: var(--space-32); }
+.mad-rail {
+  position: absolute; top: 18px; left: -8px; right: -8px; height: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #d8cfc6, #a89a8c);
+  box-shadow: 0 2px 6px rgb(20 17 17 / 18%);
+}
+.mad-slots { display: flex; gap: 6px; height: 380px; }
+.mad-slot {
+  position: relative; min-width: 44px; padding: 0; border: 0; background: none;
+  flex-basis: 0; overflow: visible; border-radius: var(--radius-image);
+}
+.mad-hanger {
+  position: absolute; inset: 0; display: block;
+  transform-origin: 50% -14px; /* pendulum pivot at the hook */
+  will-change: transform;
+}
+.mad-hook {
+  position: absolute; top: -26px; left: 50%; width: 14px; height: 26px;
+  transform: translateX(-50%);
+  border: 3px solid #8a7a68; border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+.mad-slot-img {
+  position: absolute; inset: 0; display: block; overflow: hidden;
+  border-radius: var(--radius-image);
+  box-shadow: 0 14px 34px rgb(20 17 17 / 20%);
+  opacity: .82; filter: saturate(.85);
+  transition: opacity 300ms ease, filter 300ms ease;
+}
+.mad-slot.is-active { z-index: 2; }
+.mad-slot.is-active .mad-slot-img { opacity: 1; filter: none; }
+.mad-slot:focus-visible { outline: 3px solid var(--brand-maroon-600); outline-offset: 4px; }
+.mad-caption { min-height: 76px; }
+.mad-caption-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-16); flex-wrap: wrap;
+}
+.mad-caption p { color: var(--ink-600); font-size: 13px; margin-top: var(--space-4); }
+
+/* --- Scroll try-on --- */
+.mad-tryon-outer { height: 340vh; margin-inline: calc(-1 * var(--space-20)); }
+.mad-stage {
+  position: sticky; top: var(--header-mobile);
+  height: calc(100svh - var(--header-mobile));
+  min-height: 540px; overflow: hidden;
+  display: flex; flex-direction: column;
+  padding: var(--space-24) var(--space-20);
+  background: var(--ivory-100);
+}
+.mad-stage.is-dark { color: var(--white); }
+.mad-stage.is-dark .eyebrow { color: #e8c9c7; }
+.mad-stage.is-dark .mad-tag { background: rgb(255 255 255 / 16%); color: var(--white); }
+.mad-stage-copy { position: relative; z-index: 3; display: flex; flex-direction: column; gap: var(--space-12); }
+.mad-stage-copy p { font-size: 13px; opacity: .85; margin-top: var(--space-4); }
+.mad-stage-controls { display: flex; align-items: center; gap: var(--space-16); font-variant-numeric: tabular-nums; font-weight: 600; }
+.mad-stage-controls button {
+  width: var(--touch); height: var(--touch); border-radius: var(--radius-pill);
+  border: 1px solid currentColor; background: transparent; color: inherit; font-size: 18px;
+}
+.mad-stage-controls button:disabled { opacity: .3; }
+.mad-progress { height: 3px; background: rgb(20 17 17 / 14%); border-radius: var(--radius-pill); overflow: hidden; max-width: 280px; }
+.mad-stage.is-dark .mad-progress { background: rgb(255 255 255 / 25%); }
+.mad-progress span { display: block; height: 100%; background: var(--brand-maroon-600); transform-origin: left; }
+.mad-stage.is-dark .mad-progress span { background: var(--white); }
+.mad-stage-garment { position: relative; flex: 1; margin-top: var(--space-16); }
+.mad-look-img {
+  position: absolute; inset: 0 auto 0 0; width: min(78vw, 420px);
+  border-radius: var(--radius-card); overflow: hidden;
+  box-shadow: 0 24px 54px rgb(20 17 17 / 28%);
+}
+.mad-ghost {
+  position: absolute; top: 8%; right: -46px; width: 150px; height: 78%;
+  border-radius: var(--radius-card); overflow: hidden;
+  opacity: .18; filter: grayscale(.4);
+  pointer-events: none;
+}
+
+/* --- Elo modes --- */
+.mad-modes { display: flex; flex-direction: column; gap: var(--space-24); }
+.mad-modes-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-16); flex-wrap: wrap; }
+.mad-toggle {
+  display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--ivory-100); border-radius: var(--radius-pill);
+}
+.mad-toggle button {
+  min-height: var(--touch); padding: 0 var(--space-20); border: 0;
+  border-radius: var(--radius-pill); background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--ink-600);
+}
+.mad-toggle button.is-on { background: var(--ink-900); color: var(--white); }
+.mad-collection { position: relative; }
+.mad-collection--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16) var(--space-12); }
+.mad-collection--rail { display: flex; gap: 6px; height: 340px; }
+.mad-collection--pile { height: 640px; }
+.mad-card {
+  padding: 0; border: 0; background: var(--white); text-align: left;
+  border-radius: var(--radius-card); overflow: hidden;
+  box-shadow: 0 16px 38px rgb(20 17 17 / 16%);
+  display: flex; flex-direction: column;
+}
+.mad-collection--rail .mad-card { flex: 1 1 0; min-width: 44px; }
+.mad-collection--pile .mad-card { position: absolute; width: 47%; }
+.mad-card-img { position: relative; display: block; aspect-ratio: 4 / 5; flex: 1; }
+.mad-collection--rail .mad-card-img { aspect-ratio: auto; height: 100%; }
+.mad-card-copy { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-12); font-size: 13px; }
+.mad-card-copy .mad-tag { margin-left: 0; }
+
+/* --- Detail sheet --- */
+.mad-detail-backdrop {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgb(20 17 17 / 55%);
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--space-20);
+}
+.mad-detail {
+  width: min(520px, 100%); max-height: 92svh; overflow: auto;
+  background: var(--white); border-radius: var(--radius-card);
+  box-shadow: 0 30px 70px rgb(20 17 17 / 35%);
+}
+.mad-detail-img { position: relative; aspect-ratio: 4 / 5; }
+.mad-detail-copy { padding: var(--space-20); display: flex; flex-direction: column; gap: var(--space-12); }
+.mad-detail-copy p { color: var(--ink-600); font-size: 13px; }
+.mad-detail-actions { display: flex; gap: var(--space-12); flex-wrap: wrap; }
+.mad-close {
+  min-height: var(--touch); padding: 0 var(--space-20);
+  border-radius: var(--radius-pill); border: 1px solid var(--ink-300);
+  background: var(--white); font-size: 13px; font-weight: 600;
+}
+
+/* --- Tablet / desktop --- */
+@media (min-width: 48rem) {
+  .mad h2 { font-size: 40px; }
+  .mad-slots { height: 520px; gap: 10px; }
+  .mad-collection--grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mad-collection--pile { height: 760px; }
+  .mad-collection--pile .mad-card { width: 34%; }
+  .mad-tryon-outer { margin-inline: 0; }
+  .mad-stage { border-radius: var(--radius-card); top: var(--header-desktop); height: calc(100svh - var(--header-desktop)); flex-direction: row; align-items: center; padding: var(--space-40); }
+  .mad-stage-copy { flex: 1; }
+  .mad-stage-garment { flex: 1.1; height: 100%; margin-top: 0; }
+  .mad-look-img { width: min(34vw, 460px); margin-inline: auto; left: 0; right: 0; }
+  .mad-ghost { right: -30px; width: 190px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mad-slot-img { transition: none; }
+}

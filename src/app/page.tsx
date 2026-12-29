@@ -3,9 +3,12 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { PreviewCard } from "@/components/product/preview-card";
 import { colourConcepts, rotation } from "@/server/catalogue-preview";
+import { MadSection } from "@/components/mad/mad-section";
+import "@/styles/mad.css";
 
 export default function Home() {
   return <div className="home container">
+    <MadSection />
     <section className="intro" aria-labelledby="home-title">
       <div className="mobile-intro"><p className="eyebrow">The everyday edit</p><h1 id="home-title">Wear the statement.</h1></div>
       <div className="hero">
