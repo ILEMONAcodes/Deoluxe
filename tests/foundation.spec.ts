@@ -22,7 +22,14 @@ test("renders the approved foundation at each breakpoint", async ({ page }, test
   await expect(page.locator("#colour-studies .product-price")).toHaveText(Array(4).fill("Colour concept"));
   await page.locator(".editorial-image").scrollIntoViewIfNeeded();
   if (await page.locator(".site-footer").isVisible()) await page.locator(".site-footer").scrollIntoViewIfNeeded();
-  await expect.poll(() => page.evaluate(() => [...document.images].filter(img => img.getClientRects().length > 0).every(img => img.complete && img.naturalWidth > 0))).toBe(true);
+  // Scroll the whole page so lazy collection images load before checking.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 600) {
+      window.scrollTo(0, y);
+      await new Promise(r => setTimeout(r, 120));
+    }
+  });
+  await expect.poll(() => page.evaluate(() => [...document.images].filter(img => img.getClientRects().length > 0).every(img => img.complete && img.naturalWidth > 0)), { timeout: 20_000 }).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const allImagesHaveAlt = await page.evaluate(() => [...document.images].every(img => img.hasAttribute("alt")));
   expect(allImagesHaveAlt).toBe(true);
